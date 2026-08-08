@@ -1,3 +1,18 @@
+# Runtime data
 data/
 temp/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
 .venv/
+venv/
+
+# Environment
+.env
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
