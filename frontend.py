@@ -1,9 +1,6 @@
-
-import time
+import os
 import logging
 import streamlit as st
-from openai import OpenAI
-# from helper.llm import LangchainLocal
 from helper.read_file import ReadFile
 from helper.process_file import ProcessFile
 from helper.vector_store import Vectorstore
@@ -23,9 +20,6 @@ from actions.summary import evaluate_summary
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("DocumentAssistant")
 
-# LLM Client
-llm = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
-
 
 def clear_cache():
     keys = list(st.session_state.keys())
@@ -37,8 +31,6 @@ def process_prompt():
     if st.sidebar.button("🧹 Clear Chat", use_container_width=True):
         st.session_state.chat_dialog_history = []
     st.sidebar.button("📜 New Chat", use_container_width=True, on_click=clear_cache)
-
-    # langchain_local = LangchainLocal(st.session_state)
 
     for message in st.session_state.chat_dialog_history:
         with st.chat_message("AI" if isinstance(message, AIMessage) else "Human"):
@@ -99,12 +91,12 @@ def initialize_session_state():
 
 def initialize_ui():
     st.set_page_config(
-        page_title="Dr. X Reasearch Assistant",
+        page_title="Dr. X Research Assistant",
         layout="wide",
         initial_sidebar_state="auto",
         menu_items=None,
     )
-    st.title("Chat With Dr. X Reasearch Assistant ")
+    st.title("Chat With Dr. X Research Assistant")
     initialize_session_state()
 
 
@@ -139,7 +131,6 @@ def set_input_tab():
 
 def process_uploaded_documents(documents):
     text_chunks = []
-    import os
 
     TEMP_DIR = "temp"
     os.makedirs(TEMP_DIR, exist_ok=True)

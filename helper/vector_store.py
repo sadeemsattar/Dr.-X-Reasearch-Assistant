@@ -1,12 +1,14 @@
+import os
 import psutil
 from langchain_ollama import OllamaEmbeddings
-from langchain_community.vectorstores import Milvus
-# from pymilvus import connections
 from langchain_community.vectorstores import Qdrant
+
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "nomic-embed-text:latest")
+
 
 class Vectorstore:
 
-    def get_vectorstore(self, chunks, model_name = "nomic-embed-text:latest"):
+    def get_vectorstore(self, chunks, model_name=EMBEDDING_MODEL):
         if not chunks:
             return None
         embeddings = OllamaEmbeddings(
@@ -18,7 +20,6 @@ class Vectorstore:
             documents=chunks,
             embedding=embeddings,
             collection_name="document_hub",
-            location=":memory:", 
-            # connection_args={"host": "localhost", "port": "19530"},
+            location=":memory:",
         )
         return vectorstore

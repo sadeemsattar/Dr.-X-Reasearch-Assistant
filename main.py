@@ -12,10 +12,12 @@ from langchain_ollama import ChatOllama
 import psutil
 
 
-
-
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("DocumentAssistant")
+
+# Configuration (overridable via environment variables, see .env.example)
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
 
 def track_tokens(task_name="LLM Task"):
     def decorator(func):
@@ -29,11 +31,12 @@ def track_tokens(task_name="LLM Task"):
         return wrapper
     return decorator
 
-# LLM Client
-llm = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
+# LLM client. Ollama's OpenAI-compatible endpoint ignores the API key,
+# but the client requires a non-empty value, so "ollama" is used as a placeholder.
+llm = OpenAI(base_url=f"{OLLAMA_BASE_URL}/v1", api_key="ollama")
 retriever_llm = ChatOllama(
-                base_url="http://localhost:11434",
-                model="llama3.2:3b",
+                base_url=OLLAMA_BASE_URL,
+                model=OLLAMA_MODEL,
                 verbose=True,
                 callback_manager=CallbackManager([StreamingStdOutCallbackHandler()]),
                 temperature=0.4,
@@ -49,7 +52,7 @@ def detect_intent(query):
     "summarize: when user want for summarization , translate: when user want to translate the document, qa."
     user_prompt = f"Classify the following user query:\n\n{query}\n\nRespond with only one word: summarize, translate, or qa."
     response = llm.chat.completions.create(
-        model="llama3.2:3b",
+        model=OLLAMA_MODEL,
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt}
@@ -60,10 +63,12 @@ def detect_intent(query):
 
 @track_tokens("Summarization")
 def summarize(data):
+    if not data:
+        return "No document content available to summarize.", None
     summaries = []
-    for i, chunk in enumerate(data):
+    for chunk in data:
         response = llm.chat.completions.create(
-            model="llama3.2:3b",
+            model=OLLAMA_MODEL,
             messages=[
                 {"role": "system", "content": "You are a helpful assistant that summarizes technical and academic content accurately."},
                 {"role": "user", "content": f"Summarize the following passage:\n\n{chunk}"}
@@ -82,7 +87,7 @@ def translate(file_path, target_lang):
     translated_path = translator.translate()
     return f"✅ Translated file saved at: {translated_path}", None
 
-# mantain conversation context
+# maintain conversation context
 def get_context_retriever_chain(vector_store):
     retriever = vector_store.as_retriever()
 
@@ -106,7 +111,7 @@ def get_context_retriever_chain(vector_store):
     return retriever_chain
 
 
-# get relevent data from vector store
+# get relevant data from vector store
 def get_conversational_rag_chain(retriever_chain):
     prompt = ChatPromptTemplate.from_messages(
         [
@@ -115,7 +120,7 @@ def get_conversational_rag_chain(retriever_chain):
                 "Answer the user's questions based on the below context:\n\n{context}",
             ),
             MessagesPlaceholder(variable_name="chat_history"),
-            ("human", "{input}"),llm
+            ("human", "{input}"),
         ]
     )
     print("stuff_documents_chain", prompt)
@@ -125,7 +130,7 @@ def get_conversational_rag_chain(retriever_chain):
     return create_retrieval_chain(retriever_chain, stuff_documents_chain)
 
 
-#  get relevent document havine=g simillarity > 0.8
+# get relevant documents having similarity > 0.8
 @track_tokens("QA (RAG)")
 def answer_question(vector_store, question , chat_history):
 
@@ -157,7 +162,7 @@ def answer_question(vector_store, question , chat_history):
 
     Answer:"""
     response = llm.chat.completions.create(
-        model="llama3.2:3b",
+        model=OLLAMA_MODEL,
         messages=[
             {"role": "system", "content": "You are a helpful assistant."},
             {"role": "user", "content": prompt}
@@ -176,7 +181,7 @@ def extract_language(query):
         Respond with only the name of the target language in lowercase (e.g., "english", "arabic").
     """
     response = llm.chat.completions.create(
-        model="llama3.2:3b",
+        model=OLLAMA_MODEL,
         messages=[{"role": "user", "content": prompt}],
     )
     return response.choices[0].message.content.strip().lower()
